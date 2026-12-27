@@ -33,6 +33,30 @@ button:active{transform:translateY(3px);box-shadow:none}
 .center{min-height:65vh;display:flex;flex-direction:column;justify-content:center}
 .splash{animation:fade 3s forwards}
 @keyframes fade{0%{opacity:0}20%,60%{opacity:1}100%{opacity:0}}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.pc{position:relative;background:#e8eef7;color:#14192e;border:3px solid #14192e;border-radius:14px;padding:6px;text-align:center;cursor:pointer;box-shadow:0 4px 0 #0006}
+.pc>svg{display:block;margin:auto;width:60px;height:62px}
+.pc b,.pc small{display:block}
+.pc.mine{background:#ffe08a}
+.pc.sel{border-color:#22a06b}
+.skip{margin:8px 0;padding:10px}
+.who{display:flex;justify-content:center}
+.who svg{width:28px;height:29px}
+.ok{display:flex;gap:8px;justify-content:center}
+.ok span{background:#1e8a5a;color:#fff;border-radius:10px;padding:4px 18px;font-size:22px}
+.ok .no{background:#c0392b}
+body:not(.day){background:radial-gradient(2px 2px at 20% 30%,#fff,transparent),radial-gradient(1.5px 1.5px at 70% 60%,#fff,transparent),radial-gradient(1px 1px at 45% 80%,#fff,transparent) 0 0/170px 190px,radial-gradient(circle at 50% 0,#26305e,#070a18 70%) fixed #070a18}
+.box{border:2px solid #ffffff30}
+.ex{position:absolute;inset:0;background:#0b0d18;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.town{font-size:34px}
+.gate{position:relative;width:220px;height:190px;border:12px solid #6b6f7d;border-bottom:0;border-radius:110px 110px 0 0;overflow:hidden;background:#000}
+.gate .out{position:absolute;left:72px;bottom:10px;animation:go 1.4s forwards}
+.gate i{position:absolute;top:0;bottom:0;left:0;width:50%;background:repeating-linear-gradient(90deg,#6a4224 0 18px,#4a2c16 18px 22px);transform:translateX(-100%);animation:shut .35s 1.4s forwards}
+.gate i.r{left:50%;transform:translateX(100%)}
+.beast{font-size:40px;opacity:0;animation:show .6s 2s forwards}
+@keyframes go{to{transform:scale(.4) translateY(-60px);opacity:.6}}
+@keyframes shut{to{transform:none}}
+@keyframes show{to{opacity:1}}
 </style>
 </head>
 <body>
@@ -157,7 +181,16 @@ function leave(){$('mafia').hidden=true;$('mlog').innerHTML='';$('pop').hidden=t
 const key=()=>`g${G.game}r${G.round}${G.phase}`;
 const all=()=>Object.entries(G.players||{}).map(([id,p])=>({id,...p}));
 const roleOf=p=>G.roles?.[p.role];
-const pick=(list,cur,cb)=>list.map(p=>`<button class="${cur===p.id?'':'alt'}" onclick="${cb}('${p.id}')">${esc(p.name)}</button>`).join('');
+let sel=null;
+function pick(list,cur,cb,lock){
+ if(!list.every(p=>G.players?.[p.id]))return list.map(p=>`<button class="${cur===p.id?'':'alt'}" onclick="${cb}('${p.id}')">${esc(p.name)}</button>`).join('');
+ const k=key(),acts=G.acts?.[k]||{},vote=G.phase==='day'||G.phase==='defense',me=G.players[s.id];
+ const gang=G.phase==='night'&&roleOf(me)?.a==='kill'&&roleOf(me).t==='mafia'?killers(all().filter(p=>p.alive)):[];
+ const chosen=id=>sel?.k===k&&sel.id===id;
+ const ok=id=>chosen(id)?`<div class="ok"><span onclick="event.stopPropagation();sel=null;${cb}('${id}')">✔</span><span class="no" onclick="event.stopPropagation();sel=null;draw()">✖</span></div>`:'';
+ const card=p=>`<div class="pc${cur===p.id?' mine':''}${chosen(p.id)?' sel':''}" ${lock?'':`onclick="sel={k:key(),id:'${p.id}'};draw()"`}>${face({id:p.id})}<b>${p.html||esc(p.name)}</b>${vote&&acts[p.id]?'<small>🗳️ صوّت</small>':''}<div class="who">${gang.filter(m=>acts[m.id]===p.id).map(m=>face({id:m.id})).join('')}</div>${ok(p.id)}</div>`;
+ return `<div class="cards">${list.map(card).join('')}</div>`+(vote?`<div class="pc skip${cur==='skip'?' mine':''}" onclick="sel={k:key(),id:'skip'};draw()"><b>⏭️ تخطّي التصويت</b>${ok('skip')}</div>`:'');
+}
 
 const ART={
 mute:`<svg viewBox="0 0 200 210"><path d="M35 210q5-62 65-62t65 62z" fill="#111"/><circle cx="100" cy="100" r="52" fill="#f2c9a0"/><path d="M35 68h130v-10h-28l-8-44q-29-14-58 0l-8 44H35z" fill="#222"/><path d="M66 48h68v10H66z" fill="#e5484d"/><circle cx="80" cy="95" r="6" fill="#111"/><circle cx="120" cy="95" r="6" fill="#111"/><path d="M88 128q12-7 24 0" stroke="#111" stroke-width="5" fill="none"/><rect x="92" y="105" width="16" height="60" rx="8" fill="#f2c9a0" stroke="#111" stroke-width="3"/><rect x="72" y="152" width="56" height="36" rx="16" fill="#f2c9a0" stroke="#111" stroke-width="3"/></svg>`,
@@ -169,6 +202,8 @@ function pop(me){
   const gang=role.t==='mafia'?all().filter(p=>p.id!==s.id&&roleOf(p).t==='mafia'):[];
   $('pop').innerHTML=`${face(me)}<h2 style="font-size:44px;color:${role.t==='mafia'?'#c4262e':'#1d6b45'}">${role.t==='mafia'?'مافيا':esc(role.n)}</h2><p>${role.t==='mafia'?esc(role.n)+' — ':''}${esc(role.d)}</p>${gang.length?'<b>أصحابك المافيا</b>'+grid(gang):''}<button onclick="$('pop').hidden=true">تمام</button>`;
   $('pop').hidden=false;return}}
+ const x=G.exile;
+ if(x&&x.g===G.game&&G.phase!=='lobby'){const k=`${s.room}g${x.g}r${x.r}exile`;if(!shown.has(k)){shown.add(k);exile(x.id);return}}
  let kind,text;
  if(G.phase!=='lobby'&&G.phase!=='end'&&!me.alive&&me.how==='knife'){kind='knife';text='تم القضاء عليك'}
  else if(G.phase==='day'&&me.alive&&G.silenced===s.id){kind='mute';text='هسسس… إنت مسكّت'}
@@ -180,11 +215,16 @@ function pop(me){
 }
 let screen='';
 function face(p){
- const h=[...p.id].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7),col=['#e5484d','#3b82f6','#22a06b','#f2a93b','#8b5cf6','#ec6fb0','#14b8c4','#8d6e53'][h%8],skin=['#f2c9a0','#d9a577','#a9744f'][(h>>3)%3];
- const top=[`<path d="M17 27q3-22 23-22t23 22z" fill="#2b211c"/>`,`<path d="M18 24q4-20 22-20t22 20h12v6H18z" fill="${col}"/>`,`<path d="M25 20l3-17h24l3 17z" fill="#b3202a"/><path d="M40 4l15 16" stroke="#111" stroke-width="2"/>`,`<path d="M14 58V28q4-25 26-25t26 25v30l-9-8V28q-17-12-34 0v22z" fill="${col}"/>`][(h>>6)%4];
- return `<svg viewBox="0 0 80 84" width="64" height="68"><path d="M8 84q2-30 32-30t32 30z" fill="${col}"/><circle cx="40" cy="34" r="22" fill="${skin}"/>${top}<circle cx="32" cy="34" r="3"/><circle cx="48" cy="34" r="3"/><path d="M32 44q8 7 16 0" stroke="#111" stroke-width="2.5" fill="none"/></svg>`;
+ const h=[...p.id].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7),col=['#c0392b','#2563a8','#1e8a5a','#d98e1f','#6d46b8','#c2487f','#0f8f9c','#6b4f3a'][h%8],skin=['#f4cfa8','#dcaa7c','#ad7a55'][(h>>>3)%3],k=(h>>>6)%4,ink='#241a14';
+ const hair=[`<path d="M24 40Q20 10 50 10t26 30q-8-16-18-18-14 10-34 18z" fill="${ink}"/>`,
+ `<path d="M24 34q0-18 26-18t26 18z" fill="#eee"/><path d="M24 30q26-9 52 0v7q-26-8-52 0z" fill="${ink}"/><path d="M73 30q15 14 8 40l-11-8z" fill="#eee"/>`,
+ `<path d="M26 28l6-20q18-8 36 0l6 20z" fill="#2b2b33"/><path d="M28 22h44v6H28z" fill="${col}"/><ellipse cx="50" cy="29" rx="35" ry="5" fill="#2b2b33"/>`,
+ `<path d="M18 72Q14 10 50 10t32 62l-12-8V36Q50 18 30 36v28z" fill="${col}"/>`][k];
+ const eye=x=>`<ellipse cx="${x}" cy="43" rx="5" ry="3.6" fill="#fff"/><circle cx="${x}" cy="43" r="2.6" fill="${ink}"/><path d="M${x-6} 36q6-4 12 0" stroke="${ink}" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+ const beard=k!==3&&(h>>>9)%2?`<path d="M28 50q4 24 22 24t22-24q-8 10-14 8-8-6-16 0-6 2-14-8z" fill="${ink}"/>`:'';
+ return `<svg viewBox="0 0 100 104" width="76" height="79"><circle cx="50" cy="52" r="50" fill="${col}" opacity=".2"/><path d="M14 100q3-30 36-30t36 30z" fill="${col}"/><path d="M39 70l11 14 11-14z" fill="#fff"/><path d="M42 60h16v14q-8 8-16 0z" fill="${skin}"/><circle cx="26" cy="45" r="5" fill="${skin}"/><circle cx="74" cy="45" r="5" fill="${skin}"/><ellipse cx="50" cy="44" rx="24" ry="27" fill="${skin}"/>${beard}${hair}${eye(40)}${eye(60)}<path d="M50 45l-3 10h5" stroke="#0004" stroke-width="2" fill="none"/><path d="M42 62q8 5 16 0" stroke="${beard?'#fff':ink}" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`;
 }
-const grid=l=>`<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px">${l.map(p=>`<div style="width:84px;text-align:center;${p.alive===false?'opacity:.35;filter:grayscale(1)':''}">${face(p)}<div>${p.alive===false?'✖ ':''}${p.html||esc(p.name)}</div>${p.tag?`<small>🃏 ${esc(p.tag)}</small>`:''}</div>`).join('')}</div>`;
+const grid=l=>`<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px">${l.map(p=>`<div style="width:90px;text-align:center;${p.alive===false?'opacity:.35;filter:grayscale(1)':''}">${face(p)}<div>${p.alive===false?'✖ ':''}${p.html||esc(p.name)}</div>${p.tag?`<small>🃏 ${esc(p.tag)}</small>`:''}</div>`).join('')}</div>`;
 const checked=()=>new Set(Object.entries(G.acts||{}).filter(([k])=>k.startsWith(`g${G.game}r`)&&k.endsWith('night')).map(([,v])=>v[s.id]).filter(Boolean));
 const mark=p=>roleOf(p).t==='mafia'?`<span style="background:#fff;color:#d0141c;text-decoration:line-through;text-decoration-color:#d0141c;text-decoration-thickness:3px;padding:0 6px;border-radius:6px">${esc(p.name)}</span>`:`<span style="background:#fff;color:#137a3d;padding:0 6px;border-radius:6px">${esc(p.name)}</span>`;
 async function askSheikh(id){
@@ -251,16 +291,19 @@ function draw(){
    else if(G.phase==='rules')h+=`<div class="box"><p>قبل ما نبلش، صوّتوا: كيف تنكشف الكروت؟</p>${pick([{id:'mafia',name:'كرت المقتول أو المستبعد يظهر للمافيا بس'},{id:'all',name:'المستبعدين يشوفوا كل الكروت'}],cur,'act')}</div>`;
    else if(G.phase==='defense'){
     const acc=P.find(p=>p.id===G.accused);
-    if(G.accused===s.id)h+='<div class="box">الأصوات عليك! برّر بالشات</div>';
-    else h+=`<p>${esc(acc.name)} بيبرر. خلي صوتك عليه، أو انقله لواحد ثاني:</p>`+pick(alive.filter(p=>p.id!==s.id),cur,'act');
+    if(!G.vote2)h+=`<div class="box">🎤 ${esc(acc.name)} بيبرر (5 دقايق)${G.accused===s.id||host?'<button onclick="toVote()">خلص التبرير</button>':''}</div>`;
+    else if(G.accused===s.id)h+='<div class="box">عم يصوّتوا من جديد…</div>';
+    else h+=`<p>خلي صوتك على ${esc(acc.name)} أو انقله (اكبس على اختيارك):</p>`+pick(alive.filter(p=>p.id!==s.id),cur,'act');
    }else if(G.phase==='day'){
     if(G.silenced===s.id)h+='<div class="box">🤐 إنت مسكّت! ممنوع تحكي، بس بتقدر تصوّت</div>';
     const sp=P.find(p=>p.id===speaker());
-    h+=sp?`<div class="box">🎤 الدور على: <b>${esc(sp.name)}</b>${sp.id===s.id?'<button onclick="skip()">خلصت / سكيب</button>':host?'<button class="alt" onclick="skip()">تخطّى دوره</button>':''}</div>`:'<div class="box">خلص النقاش، صوّتوا</div>';
+    h+=sp?`<div class="box">🎤 الدور على: <b>${esc(sp.name)}</b> <span id="tt"></span>${sp.id===s.id?'<button onclick="skip()">خلصت / سكيب</button>':host?'<button class="alt" onclick="skip()">تخطّى دوره</button>':''}</div>`:'<div class="box">⚠️ <b>آخر دقيقة!</b> اللي ضل عنده إشي يكبس</div>';
+    if(!sp&&me.alive&&G.silenced!==s.id&&!G.ok?.[s.id])h+=`<button class="alt" onclick="send('/ok/${s.id}','PUT',true)">ما عندي إشي</button>`;
+    if(G.turn>=G.base&&me.alive&&G.silenced!==s.id&&G.order.filter(x=>x===s.id).length<2)h+='<button onclick="more()">✋ عندي إشي بدي أحكيه (دقيقة)</button>';
     h+='<p>صوّت مين يطلع (بتقدر تغيّر صوتك):</p>'+pick(alive.filter(p=>p.id!==s.id),cur,'act');
    }else if(r.a==='none')h+='<p>إنت نايم… استنى الصبح</p>';
    else if(r.a==='check'){
-    h+=`<p>${cur?'سألت هاي الليلة':ASK.check}</p>`+alive.filter(p=>p.id!==s.id).map(p=>`<button class="alt" ${cur?'disabled':''} onclick="askSheikh('${p.id}')">${seenSet.has(p.id)?mark(p):esc(p.name)}</button>`).join('');
+    h+=`<p>${cur?'سألت هاي الليلة':ASK.check}</p>`+pick(alive.filter(p=>p.id!==s.id).map(p=>({...p,html:seenSet.has(p.id)?mark(p):''})),cur,'askSheikh',!!cur);
    }
    else h+=`<p>${ASK[r.a]}</p>`+pick(alive.filter(p=>(r.a==='protect'&&(p.id!==s.id||me.self!==G.round-1))||(r.a!=='protect'&&p.id!==s.id&&!(r.t==='mafia'&&roleOf(p).t==='mafia'))),cur,'act');
    if(host&&G.mode!=='auto'){
@@ -295,7 +338,10 @@ async function auto(){
  if(G?.host!==s.id||!['rules','night','day','defense'].includes(G.phase)||busy)return;
  const acts=G.acts?.[key()]||{},done=needed(all().filter(p=>p.alive)).every(p=>acts[p.id]);
  const mk=killers(all().filter(p=>p.alive)),split=G.phase==='night'&&mk.length>1&&!agreed(mk,acts);
- if((done&&!split&&(G.phase!=='day'||!speaker()))||(G.end&&Date.now()>G.end))await next();
+ if(G.phase==='day'&&speaker()&&Date.now()>G.turnEnd)return skip();
+ if(G.phase==='defense'&&!G.vote2){if(Date.now()>G.end)await toVote();return}
+ const talked=G.phase!=='day'||(!speaker()&&(G.order||[]).every(id=>G.ok?.[id]));
+ if((done&&!split&&talked)||(G.end&&Date.now()>G.end))await next();
 }
 async function next(){
  if(busy)return;busy=true;
@@ -321,14 +367,14 @@ async function step(){
   dead.forEach(id=>{out(id);u[`players/${id}/how`]='knife'});
   const failed=[m,...gang.filter(p=>roleOf(p).t!=='mafia').map(p=>acts[p.id])].some(id=>id&&saved.includes(id));
   const quiet=top(chosen('silence')).one||null;
-  u.silenced=quiet;u.phase='day';u.end=Date.now()+300000;u.order=live.filter(p=>!dead.has(p.id)&&p.id!==quiet).map(p=>p.id);u.turn=0;
+  u.silenced=quiet;u.phase='day';u.end=null;u.order=live.filter(p=>!dead.has(p.id)&&p.id!==quiet).map(p=>p.id);u.turn=0;u.base=u.order.length;u.ok=null;u.turnEnd=Date.now()+120000;
   u.msg=(dead.size?'تم القضاء على '+[...dead].map(name).join('، '):failed?'محاولة اغتيال فاشلة':'ما حدا مات الليلة')+(failed&&dead.size?' | محاولة اغتيال فاشلة':'')+(quiet?' | المسكّت: '+name(quiet):'');
  }else{
   const first=G.acts?.[`g${G.game}r${G.round}day`]||{};
   const votes=G.phase==='defense'?{...first,...acts}:acts;
   const v=top(live.map(p=>votes[p.id]).filter(Boolean));
-  if(G.phase==='day'&&v.w.length===1)return send('','PATCH',{phase:'defense',accused:v.one,end:Date.now()+60000,msg:'الأصوات على '+name(v.one)});
-  if(v.w.length===1){out(v.one);u.msg='تم القضاء على '+name(v.one)}else u.msg='تعادل، ما حدا طلع';
+  if(G.phase==='day'&&v.w.length===1&&v.one!=='skip')return send('','PATCH',{phase:'defense',accused:v.one,vote2:null,end:Date.now()+300000,msg:'الأصوات على '+name(v.one)});
+  if(v.w.length===1&&v.one!=='skip'){out(v.one);u.exile={id:v.one,g:G.game,r:G.round};u.msg='تم القضاء على '+name(v.one)}else u.msg='تعادل، ما حدا طلع';
   u.phase='night';u.round=G.round+1;u.silenced=null;u.accused=null;u.end=Date.now()+90000;
  }
  const left=all().filter(p=>p.alive),m=left.filter(p=>roleOf(p).t==='mafia').length;
@@ -339,12 +385,15 @@ $('say').onsubmit=e=>{
  e.preventDefault();const m=$('txt').value.trim();if(!m)return;
  $('txt').value='';if(G.phase==='day'&&/^(سكيب|skip)$/i.test(m))return skip();send('/chat/g'+G.game,'POST',{n:G.players[s.id].name,m});
 };
-setInterval(()=>{const e=$('timer');if(e&&G?.end)e.textContent=Math.max(0,Math.ceil((G.end-Date.now())/1000))+' ث'},500);
+setInterval(()=>{const t=$('tt');if(t&&G?.turnEnd)t.textContent='⏱️ '+Math.max(0,Math.ceil((G.turnEnd-Date.now())/1000));
+const e=$('timer');if(e&&G?.end)e.textContent=Math.max(0,Math.ceil((G.end-Date.now())/1000))+' ث'},500);
 let beat,beatAt=Date.now(),ac,stream,token,peers={},heard=new Set(),vbusy=false;
 $('sbtn').onclick=()=>{const t=$('who').value;if(t)send(`/sus/g${G.game}/${s.id}_${t}`,'PUT',{f:s.id,t,p:+$('pct').value})};
 const speaker=()=>G?.order?.[G.turn||0];
-const skip=()=>send('','PATCH',{turn:(G.turn||0)+1});
-const canTalk=id=>!G||G.phase==='lobby'||G.phase==='end'||(G.phase!=='night'&&G.players?.[id]?.alive&&G.silenced!==id&&(G.phase!=='day'||speaker()===id));
+const skip=()=>{const i=(G.turn||0)+1;return send('','PATCH',{turn:i,turnEnd:Date.now()+(i<G.base?120:60)*1000,...(i>=G.order.length?{end:Date.now()+60000}:{})})};
+const more=()=>send('','PATCH',{order:[...G.order,s.id],...(speaker()?{}:{turnEnd:Date.now()+60000,end:null})});
+const toVote=()=>send('','PATCH',{vote2:true,end:Date.now()+120000});
+const canTalk=id=>!G||G.phase==='lobby'||G.phase==='end'||(G.phase!=='night'&&G.players?.[id]?.alive&&G.silenced!==id&&(G.phase!=='day'||speaker()===id)&&(G.phase!=='defense'||G.vote2||G.accused===id));
 function applyMute(){
  const ok=canTalk(s.id);
  stream?.getAudioTracks().forEach(x=>x.enabled=ok);
@@ -365,6 +414,21 @@ function nightSounds(){
   const k=s.room+key()+id;if(heard.has(k))continue;heard.add(k);
   if(id!==s.id)setTimeout(creak,Math.random()*2500);
  }
+}
+function exile(id){
+ const n=esc(G.players[id]?.name||'');
+ $('pop').innerHTML=`<div class="ex"><div class="town">🏚️🏠🏛️🏠🏚️</div><div class="gate"><div class="out">${face({id})}</div><i></i><i class="r"></i></div><h2>${id===s.id?'انطردت من المدينة':n+' انطرد من المدينة'}</h2><p class="beast">👹 🐺 👹</p><button onclick="$('pop').hidden=true">تمام</button></div>`;
+ $('pop').hidden=false;
+ setTimeout(exileSound,1500);
+}
+function exileSound(){
+ if(!ac)return;const t=ac.currentTime;
+ const tone=(type,at,len,f1,f2,vol,wob)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f1,t+at);o.frequency.exponentialRampToValueAtTime(f2,t+at+len);
+  if(wob){const l=ac.createOscillator(),d=ac.createGain();l.frequency.value=wob;d.gain.value=f1/4;l.connect(d);d.connect(o.frequency);l.start(t+at);l.stop(t+at+len)}
+  g.gain.setValueAtTime(.001,t+at);g.gain.exponentialRampToValueAtTime(vol,t+at+.05);g.gain.exponentialRampToValueAtTime(.001,t+at+len);o.connect(g);g.connect(ac.destination);o.start(t+at);o.stop(t+at+len)};
+ tone('square',0,.3,90,35,.5);
+ tone('sawtooth',.5,1.6,110,55,.3,23);tone('sawtooth',1.4,1.8,75,45,.3,17);
+ tone('sawtooth',1.1,.9,900,1500,.12,11);tone('triangle',2.2,1.1,1400,500,.18,14);
 }
 function unlock(){ac=ac||new AudioContext();ac.resume();document.querySelectorAll('#au audio').forEach(a=>a.play().catch(()=>{}))}
 addEventListener('click',unlock);
